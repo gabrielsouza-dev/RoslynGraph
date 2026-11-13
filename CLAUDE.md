@@ -43,8 +43,6 @@ Os testes de integração fazem `dotnet restore` em `samples/SampleApp` (precisa
 - `RoslynGraphCLI`: `CommandShell` (comandos) + `Program.cs`.
 - `RoslynGraph.Tests/Support/TestSolution.cs`: fixture de soluções em memória (use nos unitários, não MSBuild).
 
-Pastas antigas (`RoslynGraph/{Core,Extensions,Interfaces,Models,Utils}`, `RoslynGraph.Plugins.SemanticGraph/{Core,Graph,Utils}`,
-`RoslynGraph.Shared`) são **legado fora da compilação**: não edite nem reutilize. Veja `docs/defects.md`.
 
 ## Ao estender
 

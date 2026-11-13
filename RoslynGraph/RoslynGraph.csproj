@@ -1,17 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>RoslynGraph</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
-
-  <!-- Código legado (pré-refatoração), mantido no disco mas fora da compilação.
-       Veja docs/defects.md. Pode ser apagado com segurança. -->
-  <ItemGroup>
-    <Compile Remove="Core/**;Extensions/**;Interfaces/**;Models/**;Utils/**" />
-    <None Include="Core/**;Extensions/**;Interfaces/**;Models/**;Utils/**" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynVersion)" />

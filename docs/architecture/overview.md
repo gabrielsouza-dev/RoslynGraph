@@ -71,8 +71,6 @@ flowchart LR
 | `Persistence/` | `GraphJsonStore`: cache JSON versionado em `.roslyngraph/`, com escrita atômica. |
 | `Hosting/` | `RoslynGraphBuilder` (configuração fluente) e `GraphSession` (carregar, consultar, ler código, salvar). |
 
-> As pastas antigas (`RoslynGraph/Core`, `Extensions`, `Interfaces`, `Models`, `Utils`, as pastas `Core`, `Graph` e `Utils` do plugin e
-> o projeto `RoslynGraph.Shared`) estão **fora da compilação** e podem ser apagadas. Veja `docs/defects.md`.
 
 ## Fluxo de construção
 

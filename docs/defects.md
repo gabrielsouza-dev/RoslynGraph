@@ -34,18 +34,11 @@ problema, correção e o teste de regressão. **Severidade:** 🔴 crítico (per
 | D-22 | 🟠 | linker de config (novo) | `var s = cfg.GetSection("A"); s["B"]` gerava a chave `B` em vez de `A:B`. | Segue inicializadores de variáveis locais (até 8 níveis). | `ConfigurationLinkTests.Section_stored_in_local_variable_keeps_prefix` |
 | D-23 | 🟠 | extrator (novo) | Dependências por primary constructor (`class C(Svc s)`) não apareciam. | Parâmetros do primary constructor viram `uses` do tipo. | `CSharpExtractionTests.Primary_constructor_parameters_become_uses_edges` |
 | D-24 | 🔴 | `SemanticDeclarationNode.cs` | `[JsonDerivedType]` declarava tipos que **não derivam** de `SemanticDeclarationNode` (derivam de `TypeDeclarationNode`/`DeclarationNode`), o que lança `InvalidOperationException` ao serializar. `SemanticTypeDeclarationNode` não era usado. Havia o typo `SemanticGraphh`. | Modelo de nó genérico (`Kind` + `Properties`), sem polimorfismo de JSON. | `GraphJsonStoreTests.Round_trip_preserves_nodes_edges_and_properties` |
-| D-25 | 🟡 | vários | Erros semânticos de organização: `GraphHandler` do **núcleo** declarado no namespace `RoslynGraph.Plugins.SemanticGraph.Core` (dependência invertida); `GraphEngineFactory` (núcleo) importando o namespace do plugin; `IGraphEngine` duplicado em `RoslynGraph.Shared` (fora da solução e sem compilar); `GraphFactory` em `Extensions`; `NavigationResult` sem uso; `TreeWriter` usando `TreeModel` sem `LoadAsync` (NRE); variáveis não usadas (`invocationExpressions`, `result`); overloads de `Build` duplicados; `async` sem `await`; `SolutionPath.Value` não-nulável sem inicialização; nome `GetSemanticNodesAsync` para algo que devolve o grafo. | Nova organização por responsabilidade (`Model`/`Building`/`Documents`/`Querying`/`Persistence`/`Hosting`); dependência sempre plugin → núcleo; código antigo fora da compilação. | build sem avisos |
+| D-25 | 🟡 | vários | Erros semânticos de organização: `GraphHandler` do **núcleo** declarado no namespace `RoslynGraph.Plugins.SemanticGraph.Core` (dependência invertida); `GraphEngineFactory` (núcleo) importando o namespace do plugin; `IGraphEngine` duplicado em `RoslynGraph.Shared` (fora da solução e sem compilar); `GraphFactory` em `Extensions`; `NavigationResult` sem uso; `TreeWriter` usando `TreeModel` sem `LoadAsync` (NRE); variáveis não usadas (`invocationExpressions`, `result`); overloads de `Build` duplicados; `async` sem `await`; `SolutionPath.Value` não-nulável sem inicialização; nome `GetSemanticNodesAsync` para algo que devolve o grafo. | Nova organização por responsabilidade (`Model`/`Building`/`Documents`/`Querying`/`Persistence`/`Hosting`); dependência sempre plugin → núcleo; código antigo removido. | build sem avisos |
 | D-26 | 🟡 | `GraphFactory` | O corpo de todos os métodos ia para o JSON: arquivo e respostas enormes para LLM. | `IncludeMemberBodies` opcional (padrão false) + `get_source` sob demanda. | `CSharpExtractionTests.Bodies_are_opt_in` |
 | D-27 | 🟡 | `FullScan` | Documentos gerados em `obj/` (`GlobalUsings.g.cs`, `AssemblyInfo.cs`) entravam no grafo. | `GraphBuilder.IsGenerated` ignora `obj/`, `*.g.cs` e `*.designer.cs`. | `SampleSolutionTests.Generated_files_under_obj_are_ignored` |
 
 ## Código legado
 
-Os arquivos antigos continuam no disco **fora da compilação** (`<Compile Remove>` nos `.csproj`), porque
-apagá-los ficou para decisão do mantenedor. Para remover:
-
-```bash
-git rm -r RoslynGraph/Core RoslynGraph/Extensions RoslynGraph/Interfaces RoslynGraph/Models RoslynGraph/Utils \
-          RoslynGraph.Plugins.SemanticGraph/Core RoslynGraph.Plugins.SemanticGraph/Graph RoslynGraph.Plugins.SemanticGraph/Utils \
-          RoslynGraph.Shared
-# depois, apagar os blocos <Compile Remove>/<None Include> dos dois .csproj
-```
+O código antigo foi removido do repositório depois da migração (commit `chore: remove código legado`).
+Para consultá-lo: `git show 4414e0e:<caminho>`, por exemplo `git show 4414e0e:RoslynGraph/Core/GraphEngine.cs`.

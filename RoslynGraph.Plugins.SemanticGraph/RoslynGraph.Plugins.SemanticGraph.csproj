@@ -1,10 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <!-- Código legado (pré-refatoração), fora da compilação. Veja docs/defects.md. -->
-  <ItemGroup>
-    <Compile Remove="Core/**;Graph/**;Utils/**" />
-    <None Include="Core/**;Graph/**;Utils/**" />
-  </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\RoslynGraph\RoslynGraph.csproj" />
