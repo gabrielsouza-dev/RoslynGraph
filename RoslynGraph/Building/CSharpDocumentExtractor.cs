@@ -23,6 +23,9 @@ internal static class CSharpDocumentExtractor
 
         var ctx = new Context(fragment, model, projectName, options, ct);
 
+        if (root is CompilationUnitSyntax unit && unit.Members.Any(m => m is GlobalStatementSyntax))
+            ExtractTopLevelStatements(ctx, unit);
+
         // Cada declaração de tipo é visitada uma única vez; membros vêm só de Members diretos,
         // então tipos aninhados não duplicam membros (defeito D-14).
         foreach (var declaration in root.DescendantNodes(n => n is not BaseMethodDeclarationSyntax and not BasePropertyDeclarationSyntax))
@@ -71,6 +74,47 @@ internal static class CSharpDocumentExtractor
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Top-level statements: o compilador sintetiza <c>Program.&lt;Main&gt;$</c>. Criamos o tipo <c>Program</c> e um
+    /// membro de ponto de entrada cujo "corpo" são os statements globais (D-21).
+    /// </summary>
+    private static void ExtractTopLevelStatements(Context ctx, CompilationUnitSyntax unit)
+    {
+        if (ctx.Model.GetDeclaredSymbol(unit, ctx.Ct) is not IMethodSymbol entryPoint) return;
+
+        var programType = entryPoint.ContainingType;
+        var typeId = SymbolIds.For(programType);
+        ctx.Fragment.Nodes.Add(new GraphNode
+        {
+            Id = typeId,
+            Kind = NodeKinds.Class,
+            Name = programType.Name,
+            ParentId = AddNamespaceChain(ctx, programType.ContainingNamespace),
+            Project = ctx.Project,
+            Accessibility = "internal",
+        }.Set(NodeProperties.Modifiers, "static"));
+
+        var statements = unit.Members.OfType<GlobalStatementSyntax>().ToList();
+        var id = SymbolIds.For(entryPoint);
+        var first = LocationOf(statements[0]);
+        var last = LocationOf(statements[^1]);
+        ctx.Fragment.Nodes.Add(new GraphNode
+        {
+            Id = id,
+            Kind = NodeKinds.Method,
+            Name = entryPoint.Name,
+            ParentId = typeId,
+            Project = ctx.Project,
+            Accessibility = "private",
+            ReturnType = SymbolIds.TypeName(entryPoint.ReturnType),
+            Location = first is null || last is null ? null : first with { EndLine = last.EndLine },
+            Body = ctx.Options.IncludeMemberBodies ? string.Join(Environment.NewLine, statements) : null,
+        }.Set(NodeProperties.Modifiers, "static entry-point"));
+
+        foreach (var statement in statements)
+            AnalyzeBody(ctx, id, statement);
     }
 
     private static string AddTypeNode(Context ctx, INamedTypeSymbol symbol, SyntaxNode syntax)

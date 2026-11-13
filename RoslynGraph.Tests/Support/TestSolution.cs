@@ -20,6 +20,15 @@ public sealed class TestSolution : IDisposable
 
     public string RootDirectory { get; } = Path.Combine(Path.GetTempPath(), "rg-tests", Guid.NewGuid().ToString("N"));
 
+    private OutputKind _outputKind = OutputKind.DynamicallyLinkedLibrary;
+
+    /// <summary>Compila os projetos como executável (necessário para top-level statements).</summary>
+    public TestSolution Executable()
+    {
+        _outputKind = OutputKind.ConsoleApplication;
+        return this;
+    }
+
     public TestSolution()
     {
         Directory.CreateDirectory(RootDirectory);
@@ -64,7 +73,7 @@ public sealed class TestSolution : IDisposable
             Directory.CreateDirectory(p.Directory!);
             var info = ProjectInfo.Create(id, VersionStamp.Default, p.Name, p.Name, LanguageNames.CSharp,
                     filePath: Path.Combine(p.Directory!, p.Name + ".csproj"))
-                .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+                .WithCompilationOptions(new CSharpCompilationOptions(_outputKind))
                 .WithParseOptions(new CSharpParseOptions(LanguageVersion.Latest))
                 .WithMetadataReferences(References);
             solution = solution.AddProject(info);

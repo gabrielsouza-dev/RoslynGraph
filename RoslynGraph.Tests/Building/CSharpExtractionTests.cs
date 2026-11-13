@@ -228,6 +228,21 @@ public class CSharpExtractionTests
         Assert.Contains("return 42;", with.GetNode("N.C.M()")!.Body);
     }
 
+    // Regressão D-21: top-level statements (Program.cs moderno) eram ignorados — nenhum nó nem aresta.
+    [Fact]
+    public async Task Top_level_statements_become_entry_point_member()
+    {
+        using var ts = new TestSolution().Executable().Project("App",
+            ("Program.cs", "var s = new N.Svc(); s.Run();"),
+            ("Svc.cs", "namespace N; public class Svc { public void Run() { } }"));
+        var g = await ts.BuildGraphAsync();
+
+        var main = Assert.Single(g.Nodes, n => n.Kind == NodeKinds.Method && n.ParentId == "Program");
+        Assert.Contains(g.GetOutgoing(main.Id), e => e.Kind == EdgeKinds.Invokes && e.Target == "N.Svc.Run()");
+        Assert.Contains(g.GetOutgoing(main.Id), e => e.Kind == EdgeKinds.Creates && e.Target == "N.Svc");
+        Assert.Equal(NodeKinds.Class, g.GetNode("Program")!.Kind);
+    }
+
     [Fact]
     public async Task Build_is_deterministic()
     {
