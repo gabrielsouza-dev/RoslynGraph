@@ -1,6 +1,6 @@
 # ADR-001 — Nós para documentos não-C# (JSON e outros)
 
-- **Status:** aceita e implementada (JSON). Outros formatos ficam como ponto de extensão.
+- **Status:** aceita e implementada (JSON e MSBuild/`.csproj`). Outros formatos ficam como ponto de extensão.
 - **Data:** 2026-11-12
 
 ## Contexto
@@ -40,6 +40,19 @@ Conclusão: **viável**, com custo baixo e sem nova dependência.
    `ConfigurationFilePatterns` (padrão: `appsettings*.json`, `*settings.json`, `*.config.json`). A comparação é case-insensitive,
    como no .NET. Chaves lidas que não existem viram a propriedade `unresolvedConfigKeys` no nó de origem, em vez de arestas penduradas.
 
+## Provedor MSBuild (implementado)
+
+`MsBuildProjectNodeProvider` lê `.csproj`, `.props` e `.targets` como XML, **sem avaliar** o MSBuild (avaliar exigiria
+`Microsoft.Build` no núcleo e não funcionaria com `AdhocWorkspace`):
+
+- `msbuild-property`: um nó por elemento de `PropertyGroup` (a primeira definição vence; `Condition` fica em propriedade).
+- `package-reference`: um nó por `PackageReference`, com `version` (atributo, elemento filho ou `(central)` com Central Package Management).
+- `package`: um nó compartilhado `package:<Id>` em `packages`, com aresta `project → package` (`depends-on`, externa).
+  O `PackageVersionEnricher` consolida as versões em uso (ex.: `"13.0.1, 13.0.3"` denuncia divergência entre projetos).
+- `ProjectReference` não é lido do XML: as arestas `project → project` vêm de `Project.ProjectReferences` do Roslyn.
+
+Limitações: `$(Propriedades)` não são expandidas; `Directory.Packages.props` fora do diretório de um projeto não é varrido.
+
 ## Como adicionar outro formato
 
 ```csharp
@@ -69,7 +82,6 @@ Sugestões para próximos provedores:
 
 | Formato | Estrutura sugerida | Ligações possíveis |
 |---|---|---|
-| `.csproj`/`.props` (XML) | `PropertyGroup`/`ItemGroup` → itens | `PackageReference` → nós `package:` (dependências NuGet, item do README) |
 | YAML (CI, k8s) | chaves como JSON | variáveis de ambiente ↔ `config["X"]` |
 | Markdown | títulos `#`/`##` como hierarquia | links para arquivos/tipos citados |
 | `.resx` | chave → valor | `Resources.Chave` no código |

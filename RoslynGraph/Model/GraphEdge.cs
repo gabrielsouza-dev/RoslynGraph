@@ -24,8 +24,10 @@ public static class EdgeKinds
     public const string Uses = "uses";
     /// <summary>Membro lê/escreve propriedade, indexador ou campo da solução (alvos externos são omitidos).</summary>
     public const string Accesses = "accesses";
+    /// <summary>Projeto depende de outro projeto (ProjectReference) ou de pacote NuGet (PackageReference).</summary>
+    public const string DependsOn = "depends-on";
     /// <summary>Código lê uma chave de configuração (ex.: <c>config["A:B"]</c>) que existe em um JSON.</summary>
     public const string ReadsConfig = "reads-config";
 
-    public static readonly IReadOnlyList<string> All = [Invokes, Creates, Inherits, Implements, Uses, Accesses, ReadsConfig];
+    public static readonly IReadOnlyList<string> All = [Invokes, Creates, Inherits, Implements, Uses, Accesses, ReadsConfig, DependsOn];
 }

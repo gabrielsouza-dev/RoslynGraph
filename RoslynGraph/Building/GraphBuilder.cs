@@ -39,6 +39,12 @@ public sealed class GraphBuilder(
             }.Set(NodeProperties.FilePath, project.FilePath));
         }
 
+        // ProjectReference: dependências entre projetos vêm do próprio Roslyn (mais confiável que ler o XML).
+        foreach (var project in csharpProjects)
+            foreach (var reference in project.ProjectReferences)
+                if (solution.GetProject(reference.ProjectId) is { Language: LanguageNames.CSharp } target && ProjectNames.Of(target) != ProjectNames.Of(project))
+                    graph.AddEdge(new GraphEdge(NodeIds.Project(ProjectNames.Of(project)), NodeIds.Project(ProjectNames.Of(target)), EdgeKinds.DependsOn));
+
         var config = new ConfigUsages();
         foreach (var fragment in await ExtractCSharpAsync(csharpProjects, ct).ConfigureAwait(false))
             Merge(graph, fragment, diagnostics, config);

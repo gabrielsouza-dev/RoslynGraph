@@ -72,6 +72,8 @@ internal static class ToolJson
         NodeKinds.Property or NodeKinds.Field or NodeKinds.Event => $"{n.ReturnType} {n.Name}",
         NodeKinds.JsonValue => $"{n.Get(NodeProperties.ValueType)} = {n.Get(NodeProperties.Value)}",
         NodeKinds.JsonObject or NodeKinds.JsonArray => $"{n.Get(NodeProperties.ValueType)}[{n.Get(NodeProperties.ChildCount)}]",
+        NodeKinds.Package or NodeKinds.PackageReference => $"{n.Name} {n.Get(NodeProperties.Version)}",
+        NodeKinds.MsBuildProperty => $"{n.Name} = {n.Get(NodeProperties.Value)}",
         _ => null,
     };
 

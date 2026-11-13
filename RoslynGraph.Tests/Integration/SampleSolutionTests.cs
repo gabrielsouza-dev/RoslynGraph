@@ -72,6 +72,14 @@ public sealed class SampleSolutionTests : IClassFixture<SampleSolutionFixture>
     }
 
     [Fact]
+    public void NuGet_and_project_dependencies_are_in_the_graph()
+    {
+        Assert.Contains(Graph.GetOutgoing("project:Sample.App"), e => e.Kind == EdgeKinds.DependsOn && e.Target == "package:Microsoft.Extensions.Configuration.Json");
+        Assert.Contains(Graph.GetOutgoing("project:Sample.App"), e => e.Kind == EdgeKinds.DependsOn && e.Target == "project:Sample.Domain");
+        Assert.Equal("10.0.0", Graph.GetNode("package:Microsoft.Extensions.Configuration.Json")!.Get(NodeProperties.Version));
+    }
+
+    [Fact]
     public void Generated_files_under_obj_are_ignored()
         => Assert.DoesNotContain(Graph.Nodes, n => n.Location?.FilePath.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") == true);
 }

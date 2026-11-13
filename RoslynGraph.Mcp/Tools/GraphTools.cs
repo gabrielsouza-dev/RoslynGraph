@@ -67,7 +67,7 @@ public sealed class GraphTools(GraphSession session)
                  "Exact name matches rank first. Paged.")]
     public string SearchNodes(
         [Description("Text to search, e.g. 'OrderService', 'order save', 'Logging:LogLevel'.")] string query,
-        [Description("Optional comma-separated kinds: class, interface, struct, record, enum, method, constructor, property, field, namespace, project, folder, file, json-object, json-array, json-value.")] string? kinds = null,
+        [Description("Optional comma-separated kinds: class, interface, struct, record, enum, method, constructor, property, field, namespace, project, folder, file, json-object, json-array, json-value, package, package-reference, msbuild-property.")] string? kinds = null,
         [Description("Optional project name filter.")] string? project = null,
         [Description("Max items (1-500).")] int limit = 20,
         [Description("Items to skip (paging).")] int offset = 0)
@@ -143,7 +143,7 @@ public sealed class GraphTools(GraphSession session)
 
     [McpServerTool(Name = "get_neighbors", ReadOnly = true)]
     [Description("Dependencies and dependents of a node. direction='out' = what it calls/uses; 'in' = who calls/uses it; 'both'. " +
-                 "Edge kinds: invokes, creates, inherits, implements, uses, accesses (property/field), reads-config. depth up to 4.")]
+                 "Edge kinds: invokes, creates, inherits, implements, uses, accesses (property/field), reads-config, depends-on (project → project/package). depth up to 4.")]
     public string GetNeighbors(
         [Description("Node id or unique simple name.")] string id,
         [Description("out | in | both")] string direction = "both",

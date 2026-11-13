@@ -30,6 +30,12 @@ public static class NodeKinds
     public const string JsonArray = "json-array";
     public const string JsonValue = "json-value";
 
+    // MSBuild / NuGet
+    public const string MsBuildProperty = "msbuild-property";
+    public const string PackageReference = "package-reference";
+    /// <summary>Pacote NuGet (nó compartilhado entre projetos, filho de <see cref="NodeIds.Packages"/>).</summary>
+    public const string Package = "package";
+
     private static readonly HashSet<string> TypeKinds = [Class, Interface, Struct, Record, Enum, Delegate];
     private static readonly HashSet<string> MemberKinds = [Method, Constructor, Property, Field, Event];
 
@@ -50,5 +56,7 @@ public static class NodeProperties
     public const string Modifiers = "modifiers";
     public const string UnresolvedConfigKeys = "unresolvedConfigKeys";
     public const string FilePath = "filePath";
+    public const string Version = "version";
+    public const string PackageId = "package";
     public const string Redacted = "***";
 }

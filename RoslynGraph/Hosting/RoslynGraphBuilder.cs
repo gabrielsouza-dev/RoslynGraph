@@ -6,7 +6,7 @@ namespace RoslynGraph.Hosting;
 /// <summary>Ponto de entrada da biblioteca.</summary>
 public static class RoslynGraphHost
 {
-    /// <summary>Builder com os padrões: MSBuild como loader e provedor JSON registrado.</summary>
+    /// <summary>Builder com os padrões: MSBuild como loader e provedores JSON e MSBuild (.csproj/.props) registrados.</summary>
     public static RoslynGraphBuilder CreateBuilder() => new();
 }
 
@@ -16,8 +16,8 @@ public static class RoslynGraphHost
 /// </summary>
 public sealed class RoslynGraphBuilder
 {
-    private readonly List<IDocumentNodeProvider> _providers = [new JsonDocumentNodeProvider()];
-    private readonly List<IGraphEnricher> _enrichers = [];
+    private readonly List<IDocumentNodeProvider> _providers = [new JsonDocumentNodeProvider(), new MsBuildProjectNodeProvider()];
+    private readonly List<IGraphEnricher> _enrichers = [new PackageVersionEnricher()];
     private ISolutionLoader _loader = new MsBuildSolutionLoader();
 
     public GraphBuildOptions Options { get; } = new();

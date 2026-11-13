@@ -66,7 +66,7 @@ flowchart LR
 |---|---|
 | `Model/` | `GraphNode`, `GraphEdge`, `CodeGraph` (índices), `NodeKinds`, `EdgeKinds`, `NodeIds`, `SymbolIds`. |
 | `Building/` | `GraphBuildOptions`, `ISolutionLoader` (MSBuild / em memória), `GraphBuilder` (pipeline), `CSharpDocumentExtractor`, `ConfigurationKeyExtractor`, `IGraphEnricher`. |
-| `Documents/` | `IDocumentNodeProvider`, `JsonDocumentNodeProvider`, `ProjectFileScanner`, `ConfigurationLinker`. |
+| `Documents/` | `IDocumentNodeProvider`, `JsonDocumentNodeProvider`, `MsBuildProjectNodeProvider` (+ `PackageVersionEnricher`), `ProjectFileScanner`, `ConfigurationLinker`. |
 | `Querying/` | `GraphQuery`: resolução de ids, busca ranqueada, vizinhança (BFS), filhos, overview. |
 | `Persistence/` | `GraphJsonStore`: cache JSON versionado em `.roslyngraph/`, com escrita atômica. |
 | `Hosting/` | `RoslynGraphBuilder` (configuração fluente) e `GraphSession` (carregar, consultar, ler código, salvar). |
@@ -123,8 +123,12 @@ solution
 │   │       └── json:Sample.App/Config/features.json#flags → #flags:0 → #flags:0:name
 │   └── file:Sample.App/appsettings.json
 │       └── json:Sample.App/appsettings.json#Logging → #Logging:LogLevel → #Logging:LogLevel:Default
+├── packages
+│   └── package:Microsoft.Extensions.Configuration.Json   (version "10.0.0"; ← depends-on de project:Sample.App)
 └── namespace:Sample
-    └── namespace:Sample.Domain
+    ├── packages
+│   └── package:Microsoft.Extensions.Configuration.Json   (version "10.0.0"; ← depends-on de project:Sample.App)
+└── namespace:Sample.Domain
         └── Sample.Domain.Order                       (class)
             ├── Sample.Domain.Order.Order(System.Guid) (constructor)
             ├── Sample.Domain.Order.Total              (property)
@@ -144,6 +148,8 @@ Os nós C# têm `Project` e `Location` (arquivo + linhas), o que permite ir de u
 | Projeto | `project:` | `project:Sample.App` |
 | Pasta / arquivo | `folder:` / `file:` + caminho relativo ao projeto | `file:Sample.App/appsettings.json` |
 | Chave JSON | `json:<projeto>/<arquivo>#<caminho:com:dois-pontos>` | `json:Sample.App/appsettings.json#Logging:LogLevel` |
+| MSBuild | `msbuild:<projeto>/<arquivo>#Property:<Nome>` / `#PackageReference:<Id>` | `msbuild:Sample.App/Sample.App.csproj#Property:OutputType` |
+| Pacote NuGet | `package:` (filho de `packages`) | `package:Microsoft.Extensions.Configuration.Json` |
 
 `StableId` é um hash SHA-256 truncado (16 hex) do id. É determinístico entre varreduras.
 
@@ -157,6 +163,7 @@ Os nós C# têm `Project` e `Location` (arquivo + linhas), o que permite ir de u
 | `implements` | tipo implementa interface (diretas) |
 | `uses` | tipo da solução aparece na assinatura (parâmetros, retorno, campo, propriedade, primary constructor) |
 | `accesses` | membro lê/escreve propriedade, indexador ou campo **da solução** (alvos da BCL são omitidos para reduzir ruído; `nameof` não conta) |
+| `depends-on` | projeto → projeto (`ProjectReference`, via Roslyn) e projeto → `package:X` (`PackageReference`, externo) |
 | `reads-config` | código lê chave de configuração existente em `appsettings*.json`; no options pattern, também tipo → seção e propriedade → `Seção:Propriedade` |
 
 `IsExternal = true` indica que o alvo está fora do código-fonte da solução (BCL/NuGet). Nesse caso normalmente

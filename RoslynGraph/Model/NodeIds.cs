@@ -11,6 +11,8 @@ public static class NodeIds
 {
     public const string Solution = "solution";
     public const string GlobalNamespace = "namespace:<global>";
+    /// <summary>Agrupador dos pacotes NuGet na raiz da navegação.</summary>
+    public const string Packages = "packages";
 
     public static string Project(string name) => "project:" + name;
     public static string Namespace(string fullName) => string.IsNullOrEmpty(fullName) ? GlobalNamespace : "namespace:" + fullName;
@@ -19,6 +21,8 @@ public static class NodeIds
 
     /// <summary>Chave JSON endereçada como na configuração do .NET: <c>json:App/appsettings.json#Logging:LogLevel</c>.</summary>
     public static string Json(string project, string relativePath, string keyPath) => $"json:{project}/{Normalize(relativePath)}#{keyPath}";
+
+    public static string Package(string name) => "package:" + name;
 
     /// <summary>Hash curto (16 hex) e determinístico do id.</summary>
     public static string StableId(string id)
