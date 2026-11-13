@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>roslyngraph-mcp</AssemblyName>
+    <RootNamespace>RoslynGraph.Mcp</RootNamespace>
+    <!-- Permite instalar como ferramenta global: dotnet pack + dotnet tool install -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>roslyngraph-mcp</ToolCommandName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RoslynGraph\RoslynGraph.csproj" />
+    <ProjectReference Include="..\RoslynGraph.Plugins.SemanticGraph\RoslynGraph.Plugins.SemanticGraph.csproj" />
+  </ItemGroup>
+
+</Project>
