@@ -65,7 +65,7 @@ flowchart LR
 | Pasta | Conteúdo |
 |---|---|
 | `Model/` | `GraphNode`, `GraphEdge`, `CodeGraph` (índices), `NodeKinds`, `EdgeKinds`, `NodeIds`, `SymbolIds`. |
-| `Building/` | `GraphBuildOptions`, `ISolutionLoader` (MSBuild / em memória), `GraphBuilder` (pipeline), `CSharpDocumentExtractor`, `ConfigurationKeyExtractor`, `IGraphEnricher`. |
+| `Building/` | `BuildState` (estado incremental), `GraphBuildOptions`, `ISolutionLoader` (MSBuild / em memória), `GraphBuilder` (pipeline), `CSharpDocumentExtractor`, `ConfigurationKeyExtractor`, `IGraphEnricher`. |
 | `Documents/` | `IDocumentNodeProvider`, `JsonDocumentNodeProvider`, `MsBuildProjectNodeProvider` (+ `PackageVersionEnricher`), `ProjectFileScanner`, `ConfigurationLinker`. |
 | `Querying/` | `GraphQuery`: resolução de ids, busca ranqueada, vizinhança (BFS), filhos, overview. |
 | `Persistence/` | `GraphJsonStore`: cache JSON versionado em `.roslyngraph/`, com escrita atômica. |
@@ -104,6 +104,10 @@ sequenceDiagram
   são mesclados na ordem (projeto, caminho), então a saída é determinística.
 - **Concorrência:** carregamentos são serializados por um `SemaphoreSlim`. Consultas leem um snapshot publicado
   atomicamente e podem rodar em paralelo, inclusive durante uma recarga (enquanto ela não termina, o snapshot anterior continua valendo).
+- **Incremental:** `GraphSession.RefreshAsync` (MCP `refresh_graph`, CLI `refresh`) usa o `BuildState` guardado na carga
+  (fragmento + carimbo de cada documento). Reanalisa só os documentos C# alterados e os dependentes, aplica o texto novo
+  com `Solution.WithDocumentText` e remonta o grafo a partir dos fragmentos, clonando os nós para não vazar estado de
+  linker/enrichers. JSON/MSBuild são sempre relidos. Arquivo `.cs` novo/removido ou `.csproj`/`.sln` alterado → rebuild completo.
 - **Ciclo de vida:** o `MSBuildWorkspace` fica vivo enquanto o snapshot correspondente estiver publicado e é descartado
   na troca ou no `DisposeAsync`.
 
@@ -224,4 +228,6 @@ var callers = session.Query.GetNeighbors(new() { Id = "My.Service.Run()", Direct
 - Lambdas e funções locais são atribuídas ao membro que as contém.
 - Arquivos não-C# vêm da varredura do diretório do projeto (o Roslyn não expõe itens `Content`/`None`). Arquivos
   incluídos de fora do diretório só entram se forem `AdditionalFiles`.
-- Não há análise incremental: `reload` reconstrói tudo. Para soluções grandes, use `useCache`.
+- Análise incremental (`refresh`) usa data de modificação + tamanho do arquivo e reanalisa os documentos alterados
+  mais os que tinham arestas para nós deles. Mudanças que alteram o binding em documentos **sem** aresta prévia para o
+  arquivo editado (ex.: novo overload mais específico capturando chamadas de outro arquivo) só aparecem num `reload`.

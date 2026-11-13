@@ -183,6 +183,14 @@ Retorna as chaves, o valor (segredos mascarados com `***`), quem as lê (`readBy
  "total":1,"unresolvedReads":[]}
 ```
 
+### `refresh_graph`
+Atualiza depois de editar arquivos: reanalisa só os documentos C# alterados (e os que referenciavam os nós deles) e relê
+JSON/MSBuild. Cai para rebuild completo quando arquivos `.cs` foram criados/removidos ou um `.csproj`/`.sln` mudou.
+```json
+// refresh_graph {}
+{"mode":"incremental","changedDocuments":1,"reanalyzedDocuments":3,"seconds":0.21,"nodes":59,"edges":46,"diagnostics":[]}
+```
+
 ### `save_graph`
 Salva o grafo (padrão `<dir da solução>/.roslyngraph/<nome>.<ext>.graph.json`). Na próxima vez, `load_solution(useCache=true)` é imediato.
 Adicione `.roslyngraph/` ao `.gitignore` do projeto analisado.
@@ -210,6 +218,9 @@ Application → Infrastructure/Presentation; Infrastructure → Presentation), a
 | "Essa configuração ainda é usada?" | `find_config_usages("Features:Discounts")` |
 | "Quais chaves de log existem?" | `list_children("json:Sample.App/appsettings.json#Logging:LogLevel")` |
 | "A arquitetura está sendo respeitada?" | `find_layer_violations()` |
+| "Quem usa o pacote Newtonsoft.Json? Há versões divergentes?" | `get_node("package:Newtonsoft.Json")` (`version`) + `get_neighbors(..., direction="in", edgeKinds="depends-on")` |
+| "Quais classes de opções leem a seção `Orders`?" | `find_config_usages("Orders")` (inclui propriedades ligadas via `Configure<T>`) |
+| "Acabei de editar arquivos" | `refresh_graph()` |
 
 ## 7. Problemas comuns
 
@@ -219,4 +230,4 @@ Application → Infrastructure/Presentation; Infrastructure → Presentation), a
 | `The graph is still being built` | O pré-carregamento (`--path`) ainda não terminou. Tente de novo em alguns segundos. |
 | Primeira carga lenta em solução grande | Normal: o MSBuild faz um design-time build. Use `save_graph` e depois `--cache`/`useCache=true`. |
 | Cliente não conecta / "invalid JSON" | Algo escreveu em stdout. Não use `dotnet run` na config; confira se plugins próprios não usam `Console.Write`. |
-| Grafo desatualizado | `load_solution` de novo (sem `useCache`). |
+| Grafo desatualizado | `refresh_graph` (incremental); se algo parecer errado, `load_solution` de novo (sem `useCache`). |

@@ -31,9 +31,10 @@ Os testes de integração fazem `dotnet restore` em `samples/SampleApp` (precisa
 
 - `RoslynGraph/Model`: `GraphNode` (genérico: `Kind` + `Properties`), `GraphEdge`, `CodeGraph` (índices), `NodeKinds`/`EdgeKinds`,
   `NodeIds` (ids com prefixo) e `SymbolIds` (ids de símbolo C#; **contrato público**, mudar exige subir `GraphJsonStore.SchemaVersion`).
-- `RoslynGraph/Building`: `GraphBuilder` (pipeline), `CSharpDocumentExtractor` (um documento → `GraphFragment`),
+- `RoslynGraph/Building`: `GraphBuilder` (pipeline: extração por documento + montagem; `RefreshAsync` incremental), `BuildState`, `CSharpDocumentExtractor` (um documento → `GraphFragment`),
   `ConfigurationKeyExtractor`, `ISolutionLoader` (`MsBuildSolutionLoader`, `InMemorySolutionLoader`), `IGraphEnricher`, `GraphBuildOptions`.
-- `RoslynGraph/Documents`: `IDocumentNodeProvider` (extensão para formatos), `JsonDocumentNodeProvider`, `ProjectFileScanner`, `ConfigurationLinker`.
+- `RoslynGraph/Documents`: `IDocumentNodeProvider` (extensão para formatos), `JsonDocumentNodeProvider`, `MsBuildProjectNodeProvider`
+  (+ `PackageVersionEnricher`), `ProjectFileScanner`, `ConfigurationLinker` (leituras diretas + options pattern).
 - `RoslynGraph/Querying`: `GraphQuery` (Resolve/Search/GetNeighbors/GetChildren/GetOverview).
 - `RoslynGraph/Persistence`: `GraphJsonStore` (cache em `.roslyngraph/`, nunca no caminho da solução).
 - `RoslynGraph/Hosting`: `RoslynGraphBuilder` (fluente) e `GraphSession` (fachada thread-safe usada pelos front-ends).

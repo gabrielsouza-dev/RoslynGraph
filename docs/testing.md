@@ -92,6 +92,14 @@ São usados pela LLM entre chamadas e pelo cache. **Mudar o formato é breaking 
 - *Ao estender (ex.: análise incremental):* teste primeiro que um documento alterado atualiza só os nós dele
   e que consultas concorrentes durante a recarga continuam vendo o snapshot antigo.
 
+### Incremental (`BuildState`, `GraphBuilder.RefreshAsync`, `GraphSession.RefreshAsync`)
+- Sem mudanças → nada reanalisado e grafo idêntico.
+- Documento alterado → só ele (e dependentes) reanalisado; renomeação remove o nó antigo e reanalisa quem o chamava.
+- `.cs` novo/removido, `.csproj`/`.sln` alterado → rebuild completo.
+- Estado derivado (ex.: `unresolvedConfigKeys`) é recalculado: nós são clonados a cada montagem.
+- Nos testes, force o carimbo com `File.SetLastWriteTimeUtc(..., +5s)`: a gravação rápida pode cair no mesmo tick.
+- Coberto em memória (`IncrementalRefreshTests`) e com MSBuild real numa cópia do exemplo (`IncrementalMsBuildTests`).
+
 ### Ferramentas MCP (`GraphTools`, `SemanticTools`)
 - Toda ferramenta tem nome `snake_case` e `[Description]` (teste por reflexão).
 - Erros voltam como JSON `{"error", "suggestions"}`, nunca exceção crua. A LLM precisa conseguir se corrigir.
@@ -107,5 +115,6 @@ São usados pela LLM entre chamadas e pelo cache. **Mudar o formato é breaking 
   com MSBuild, adicione um caso em `samples/SampleApp` + `SampleSolutionTests`.
 - Ao mudar o formato de id/aresta: atualize `docs/architecture/overview.md`, `ServerArguments.Instructions` (o que a LLM lê)
   e `SchemaVersion`, e rode o E2E.
-- Lacunas conhecidas, boas candidatas para os próximos ciclos: análise incremental, acesso a propriedades como aresta,
-  `IOptions<T>`, provedor XML/`.csproj` (dependências NuGet), timeout/cancelamento em `load_solution` para soluções grandes.
+- Lacunas conhecidas, boas candidatas para os próximos ciclos: `[ConfigurationKeyName]`, chaves vindas de parâmetros,
+  expansão de `$(Propriedades)` MSBuild, `Directory.Packages.props` fora dos projetos, invalidação incremental por mudança
+  de binding sem aresta prévia, timeout/cancelamento em `load_solution` para soluções grandes.

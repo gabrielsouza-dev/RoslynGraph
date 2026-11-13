@@ -14,13 +14,19 @@ Pode ser usado de três formas:
 
 - Nós para projetos, namespaces, classes, interfaces, structs, records, enums, delegates, métodos, construtores,
   propriedades, campos, eventos e top-level statements.
-- Arestas `invokes`, `creates`, `inherits`, `implements`, `uses` (tipos na assinatura e no primary constructor) e
-  `reads-config`, resolvidas semanticamente (overloads, genéricos, extension methods, entre projetos).
+- Arestas `invokes`, `creates`, `inherits`, `implements`, `uses` (tipos na assinatura e no primary constructor), `accesses`,
+  `depends-on` e `reads-config`, resolvidas semanticamente (overloads, genéricos, extension methods, entre projetos).
 - **Arquivos não-C#:** JSON (ex.: `appsettings.json`) vira uma hierarquia navegável `projeto → pasta → arquivo → chave`,
   com segredos mascarados. As leituras `config["A:B"]`, `GetSection`, `GetValue` e `GetConnectionString` são ligadas às chaves.
 - Ids legíveis e estáveis (`Shop.OrderService.Place(decimal)`, `json:App/appsettings.json#Logging:LogLevel`) com resolução por nome simples.
 - Busca ranqueada, navegação hierárquica, vizinhança com direção, profundidade e filtro, código sob demanda.
 - Plugin **SemanticGraph**: camadas arquiteturais (Domain/Application/Infrastructure/Presentation/Shared) e violações de dependência.
+- **MSBuild/NuGet:** propriedades e `PackageReference` dos `.csproj`/`.props` viram nós; pacotes ficam em `packages` com
+  arestas `depends-on` (e versões divergentes visíveis); `ProjectReference` vira `depends-on` entre projetos.
+- **Options pattern:** `Configure<T>(GetSection("X"))`, `AddOptions<T>().Bind/BindConfiguration`, `Get<T>()` e `Bind(obj)` ligam as
+  propriedades de `T` às chaves `X:Propriedade`; seções guardadas em locais/campos mantêm o prefixo.
+- Arestas `accesses` para leitura/escrita de propriedades, indexadores e campos da solução.
+- **Atualização incremental** (`refresh`): só documentos alterados e dependentes são reanalisados.
 - Cache JSON versionado em `.roslyngraph/`.
 
 ## Início rápido
@@ -90,8 +96,7 @@ Pacotes: `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.CodeAnalysis.Wor
 
 ## Próximos passos
 
-Análise incremental, provedor XML/`.csproj` (dependências NuGet), `IOptions<T>`, acesso a propriedades como aresta.
-Veja `docs/testing.md`.
+`[ConfigurationKeyName]`, expansão de `$(Propriedades)` MSBuild, provedores YAML/Markdown/`.resx`. Veja `docs/testing.md`.
 
 ## Licença
 
