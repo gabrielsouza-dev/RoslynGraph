@@ -1,0 +1,7 @@
+{
+  // Arquivo JSON qualquer (não é appsettings): vira nós navegáveis, mas não participa de reads-config.
+  "flags": [
+    { "name": "new-checkout", "enabled": false },
+    { "name": "dark-mode", "enabled": true }
+  ]
+}
