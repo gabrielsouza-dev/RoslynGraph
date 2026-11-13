@@ -16,6 +16,9 @@ public enum GraphLoadMode
     ReuseLoaded,
 }
 
+/// <summary>Resultado de <see cref="GraphSession.RefreshAsync"/>.</summary>
+public sealed record RefreshResult(GraphBuildResult Build, bool FullRebuild, int ChangedDocuments, int ReanalyzedDocuments);
+
 /// <summary>Trecho de código-fonte de um nó.</summary>
 public sealed record SourceSnippet(string FilePath, int StartLine, int EndLine, string Text, bool Truncated);
 
@@ -37,7 +40,7 @@ public sealed class GraphSession : IAsyncDisposable
         _builder = builder;
     }
 
-    private sealed record Snapshot(string SourcePath, GraphQuery Query, DateTimeOffset LoadedAt, IReadOnlyList<string> Diagnostics, bool FromCache);
+    private sealed record Snapshot(string SourcePath, GraphQuery Query, DateTimeOffset LoadedAt, IReadOnlyList<string> Diagnostics, bool FromCache, BuildState? State = null);
 
     public bool IsLoaded => _snapshot != null;
 
@@ -79,7 +82,7 @@ public sealed class GraphSession : IAsyncDisposable
             {
                 var result = await _builder.BuildAsync(loaded.Solution, fullPath, ct).ConfigureAwait(false);
                 var diagnostics = loaded.Diagnostics.Concat(result.Diagnostics).ToList();
-                Publish(new Snapshot(fullPath, new GraphQuery(result.Graph), DateTimeOffset.UtcNow, diagnostics, FromCache: false), loaded.Owner);
+                Publish(new Snapshot(fullPath, new GraphQuery(result.Graph), DateTimeOffset.UtcNow, diagnostics, FromCache: false, result.State), loaded.Owner);
                 return result with { Diagnostics = diagnostics };
             }
             catch
@@ -92,6 +95,37 @@ public sealed class GraphSession : IAsyncDisposable
         {
             _loadLock.Release();
         }
+    }
+
+    /// <summary>
+    /// Atualiza o grafo a partir do disco reanalisando só os documentos C# alterados (e os dependentes deles);
+    /// JSON/MSBuild são sempre relidos. Faz rebuild completo quando a mudança é estrutural (arquivo .cs novo/removido,
+    /// .csproj/.sln alterado) ou quando o grafo veio do cache.
+    /// </summary>
+    public async Task<RefreshResult> RefreshAsync(CancellationToken ct = default)
+    {
+        var path = SourcePath ?? throw new InvalidOperationException("No graph loaded. Call LoadAsync (MCP: load_solution) first.");
+
+        await _loadLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_snapshot is { State: { } state } current)
+            {
+                var outcome = await _builder.RefreshAsync(state, current.Query.Graph, ct).ConfigureAwait(false);
+                if (outcome is { } o)
+                {
+                    Publish(current with { Query = new GraphQuery(o.Result.Graph), LoadedAt = DateTimeOffset.UtcNow, Diagnostics = o.Result.Diagnostics }, _workspaceOwner);
+                    return new RefreshResult(o.Result, FullRebuild: false, o.Changed, o.Reanalyzed);
+                }
+            }
+        }
+        finally
+        {
+            _loadLock.Release();
+        }
+
+        var full = await LoadAsync(path, GraphLoadMode.Rebuild, ct).ConfigureAwait(false);
+        return new RefreshResult(full, FullRebuild: true, ChangedDocuments: 0, ReanalyzedDocuments: full.State?.DocumentCount ?? 0);
     }
 
     /// <summary>Reconstrói o grafo do caminho atualmente carregado.</summary>
@@ -145,7 +179,7 @@ public sealed class GraphSession : IAsyncDisposable
         var previousOwner = _workspaceOwner;
         _snapshot = snapshot;
         _workspaceOwner = owner;
-        previousOwner?.Dispose();
+        if (!ReferenceEquals(previousOwner, owner)) previousOwner?.Dispose();
     }
 
     public ValueTask DisposeAsync()

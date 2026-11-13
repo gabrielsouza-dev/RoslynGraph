@@ -19,6 +19,7 @@ public sealed record ServerArguments(string? Path, bool UseCache, bool NoDocumen
         Edges: invokes, creates, inherits, implements, uses (signature types), accesses (property/field reads and writes),
         reads-config (code → JSON key; options classes → section), depends-on (project → project / NuGet package).
         get_neighbors(direction='in') answers "who calls/uses X"; find_config_usages answers "who reads this setting".
+        After editing files, call refresh_graph (incremental) instead of load_solution.
         Responses are paged (limit/offset, hasMore); prefer small limits.
         """;
 

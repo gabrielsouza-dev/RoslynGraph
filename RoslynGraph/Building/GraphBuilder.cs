@@ -6,16 +6,72 @@ using RoslynGraph.Model;
 namespace RoslynGraph.Building;
 
 /// <summary>
-/// Pipeline de construção: solução → nós de projeto → C# (paralelo) → documentos → links de configuração → enrichers.
+/// Pipeline de construção: solução → nós de projeto → C# (paralelo, por documento) → documentos → links → enrichers.
+/// Os fragmentos C# ficam em <see cref="BuildState"/>, o que permite atualização incremental.
 /// </summary>
 public sealed class GraphBuilder(
     GraphBuildOptions options,
     IReadOnlyList<IDocumentNodeProvider> documentProviders,
     IReadOnlyList<IGraphEnricher> enrichers)
 {
+    /// <summary>Construção completa: extrai todos os documentos C# e monta o grafo.</summary>
     public async Task<GraphBuildResult> BuildAsync(Solution solution, string sourcePath, CancellationToken ct = default)
     {
         var stopwatch = Stopwatch.StartNew();
+        var state = new BuildState(solution, Path.GetFullPath(sourcePath));
+        state.CaptureProjectFiles();
+
+        var documents = CSharpDocuments(solution).ToList();
+        var fragments = await ExtractAsync(documents.Select(d => d.Document).ToList(), ct).ConfigureAwait(false);
+        for (var i = 0; i < documents.Count; i++)
+            state.SetDocument(documents[i].Document, documents[i].ProjectName, fragments[i]);
+
+        var result = await AssembleAsync(state, ct).ConfigureAwait(false);
+        return result with { Duration = stopwatch.Elapsed };
+    }
+
+    /// <summary>
+    /// Atualização incremental: reanalisa só documentos C# alterados no disco e os que dependiam dos nós deles,
+    /// depois remonta o grafo. Retorna <c>null</c> quando a mudança é estrutural (arquivo .cs novo/removido,
+    /// .csproj/.sln alterado) e é preciso recarregar a solução.
+    /// </summary>
+    public async Task<(GraphBuildResult Result, int Changed, int Reanalyzed)?> RefreshAsync(BuildState state, CodeGraph current, CancellationToken ct = default)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        if (state.HasStructuralChanges(options)) return null;
+
+        var changed = state.ChangedDocuments().ToList();
+
+        // Dependentes: documentos com arestas apontando para nós produzidos pelos alterados (pega renomeações).
+        var toAnalyze = new HashSet<DocumentId>(changed.Select(c => c.Id));
+        foreach (var entry in changed)
+            foreach (var node in entry.Fragment.Nodes)
+                foreach (var edge in current.GetIncoming(node.Id))
+                    foreach (var dependent in state.DocumentsProducing(edge.Source))
+                        toAnalyze.Add(dependent);
+
+        var solution = state.Solution;
+        foreach (var entry in changed)
+        {
+            var text = await File.ReadAllTextAsync(entry.FilePath, ct).ConfigureAwait(false);
+            solution = solution.WithDocumentText(entry.Id, Microsoft.CodeAnalysis.Text.SourceText.From(text));
+        }
+        state.Solution = solution;
+
+        var documents = toAnalyze.Select(solution.GetDocument).OfType<Document>()
+            .OrderBy(d => d.FilePath, StringComparer.Ordinal).ToList();
+        var fragments = await ExtractAsync(documents, ct).ConfigureAwait(false);
+        for (var i = 0; i < documents.Count; i++)
+            state.SetDocument(documents[i], ProjectNames.Of(documents[i].Project), fragments[i]);
+
+        var result = await AssembleAsync(state, ct).ConfigureAwait(false);
+        return (result with { Duration = stopwatch.Elapsed }, changed.Count, documents.Count);
+    }
+
+    /// <summary>Monta o grafo: fragmentos C# guardados + documentos não-C# (sempre relidos) + links + enrichers.</summary>
+    private async Task<GraphBuildResult> AssembleAsync(BuildState state, CancellationToken ct)
+    {
+        var solution = state.Solution;
         var graph = new CodeGraph();
         var diagnostics = new List<string>();
 
@@ -23,8 +79,8 @@ public sealed class GraphBuilder(
         {
             Id = NodeIds.Solution,
             Kind = NodeKinds.Solution,
-            Name = Path.GetFileNameWithoutExtension(sourcePath),
-        }.Set(NodeProperties.FilePath, Path.GetFullPath(sourcePath)));
+            Name = Path.GetFileNameWithoutExtension(state.SourcePath),
+        }.Set(NodeProperties.FilePath, state.SourcePath));
 
         var csharpProjects = solution.Projects.Where(p => p.Language == LanguageNames.CSharp).ToList();
         foreach (var project in csharpProjects.OrderBy(ProjectNames.Of, StringComparer.Ordinal))
@@ -45,14 +101,15 @@ public sealed class GraphBuilder(
                 if (solution.GetProject(reference.ProjectId) is { Language: LanguageNames.CSharp } target && ProjectNames.Of(target) != ProjectNames.Of(project))
                     graph.AddEdge(new GraphEdge(NodeIds.Project(ProjectNames.Of(project)), NodeIds.Project(ProjectNames.Of(target)), EdgeKinds.DependsOn));
 
+        // Nós são clonados: linker/enrichers mutam propriedades e não podem vazar estado entre montagens.
         var config = new ConfigUsages();
-        foreach (var fragment in await ExtractCSharpAsync(csharpProjects, ct).ConfigureAwait(false))
-            Merge(graph, fragment, diagnostics, config);
+        foreach (var fragment in state.OrderedFragments())
+            Merge(graph, fragment, diagnostics, config, clone: true);
 
         if (options.IncludeDocuments)
         {
             foreach (var fragment in await ExtractDocumentsAsync(solution, graph, diagnostics, ct).ConfigureAwait(false))
-                Merge(graph, fragment, diagnostics, config);
+                Merge(graph, fragment, diagnostics, config, clone: false);
         }
 
         ConfigurationLinker.Link(graph, config.References, config.Bindings, options);
@@ -71,29 +128,27 @@ public sealed class GraphBuilder(
         }
         diagnostics.AddRange(context.Diagnostics);
 
-        return new GraphBuildResult(graph, diagnostics, stopwatch.Elapsed);
+        return new GraphBuildResult(graph, diagnostics, TimeSpan.Zero) { State = state };
     }
 
-    private async Task<GraphFragment[]> ExtractCSharpAsync(List<Project> projects, CancellationToken ct)
-    {
-        // Ordem estável (projeto, caminho) para que o resultado seja determinístico apesar do paralelismo.
-        var documents = projects
-            .SelectMany(p => p.Documents.Select(d => (Project: p, Document: d)))
-            .Where(x => !IsGenerated(x.Document))
-            .OrderBy(x => ProjectNames.Of(x.Project), StringComparer.Ordinal)
-            .ThenBy(x => x.Document.FilePath ?? x.Document.Name, StringComparer.Ordinal)
-            .ToArray();
+    internal static IEnumerable<(Document Document, string ProjectName)> CSharpDocuments(Solution solution)
+        => solution.Projects
+            .Where(p => p.Language == LanguageNames.CSharp)
+            .SelectMany(p => p.Documents.Select(d => (Document: d, ProjectName: ProjectNames.Of(p))))
+            .Where(x => !IsGenerated(x.Document));
 
-        var results = new GraphFragment[documents.Length];
+    private async Task<GraphFragment[]> ExtractAsync(IReadOnlyList<Document> documents, CancellationToken ct)
+    {
+        var results = new GraphFragment[documents.Count];
         await Parallel.ForEachAsync(
-            Enumerable.Range(0, documents.Length),
+            Enumerable.Range(0, documents.Count),
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.MaxDegreeOfParallelism), CancellationToken = ct },
             async (i, token) =>
             {
-                var (project, document) = documents[i];
+                var document = documents[i];
                 try
                 {
-                    results[i] = await CSharpDocumentExtractor.ExtractAsync(document, ProjectNames.Of(project), options, token).ConfigureAwait(false);
+                    results[i] = await CSharpDocumentExtractor.ExtractAsync(document, ProjectNames.Of(document.Project), options, token).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -177,16 +232,16 @@ public sealed class GraphBuilder(
         public List<ConfigBinding> Bindings { get; } = new();
     }
 
-    private static void Merge(CodeGraph graph, GraphFragment fragment, List<string> diagnostics, ConfigUsages config)
+    private static void Merge(CodeGraph graph, GraphFragment fragment, List<string> diagnostics, ConfigUsages config, bool clone)
     {
-        foreach (var node in fragment.Nodes) graph.AddNode(node);
+        foreach (var node in fragment.Nodes) graph.AddNode(clone ? node.Clone() : node);
         foreach (var edge in fragment.Edges) graph.AddEdge(edge);
         config.References.AddRange(fragment.ConfigReferences);
         config.Bindings.AddRange(fragment.ConfigBindings);
         diagnostics.AddRange(fragment.Diagnostics);
     }
 
-    private static bool IsGenerated(Document document)
+    internal static bool IsGenerated(Document document)
     {
         var path = document.FilePath;
         if (path is null) return false;

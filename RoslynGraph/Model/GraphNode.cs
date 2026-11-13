@@ -54,6 +54,22 @@ public sealed class GraphNode
         return this;
     }
 
+    /// <summary>Cópia com dicionário de propriedades e lista de parâmetros independentes.</summary>
+    public GraphNode Clone() => new()
+    {
+        Id = Id,
+        Kind = Kind,
+        Name = Name,
+        ParentId = ParentId,
+        Project = Project,
+        Accessibility = Accessibility,
+        ReturnType = ReturnType,
+        Parameters = Parameters?.ToList(),
+        Location = Location,
+        Body = Body,
+        Properties = Properties is null ? null : new Dictionary<string, string>(Properties, StringComparer.Ordinal),
+    };
+
     [JsonIgnore]
     public bool IsCodeSymbol => NodeKinds.IsCode(Kind);
 

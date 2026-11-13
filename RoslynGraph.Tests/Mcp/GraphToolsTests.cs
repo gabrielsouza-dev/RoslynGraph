@@ -129,6 +129,20 @@ public class GraphToolsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Refresh_graph_is_incremental_after_editing_a_file()
+    {
+        await _tools.LoadSolution(_path);
+        var file = Path.Combine(_ts.RootDirectory, "App", "Code.cs");
+        File.WriteAllText(file, Code.Replace("private void Validate() { }", "private void Validate() { Check(); } private void Check() { }"));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+
+        var r = Parse(await _tools.RefreshGraph());
+        Assert.Equal("incremental", r.GetProperty("mode").GetString());
+        Assert.Equal(1, r.GetProperty("changedDocuments").GetInt32());
+        Assert.Contains("Check", _tools.SearchNodes("Check"));
+    }
+
+    [Fact]
     public async Task Semantic_tools_report_violations()
     {
         await _tools.LoadSolution(_path);

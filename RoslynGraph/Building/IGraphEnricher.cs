@@ -26,4 +26,8 @@ public sealed class GraphEnrichmentContext(CodeGraph graph, Solution solution, G
 }
 
 /// <summary>Resultado de uma construção ou carga de grafo.</summary>
-public sealed record GraphBuildResult(CodeGraph Graph, IReadOnlyList<string> Diagnostics, TimeSpan Duration, bool FromCache = false);
+public sealed record GraphBuildResult(CodeGraph Graph, IReadOnlyList<string> Diagnostics, TimeSpan Duration, bool FromCache = false)
+{
+    /// <summary>Estado para atualização incremental (null quando o grafo veio do cache).</summary>
+    public BuildState? State { get; init; }
+}

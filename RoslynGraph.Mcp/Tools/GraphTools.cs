@@ -44,6 +44,32 @@ public sealed class GraphTools(GraphSession session)
         }
     }
 
+    [McpServerTool(Name = "refresh_graph", Destructive = false, OpenWorld = false)]
+    [Description("Updates the graph after files changed on disk. Only modified C# documents (and documents that referenced them) " +
+                 "are re-analyzed; JSON/MSBuild files are always re-read. Falls back to a full rebuild when files were added/removed " +
+                 "or a .csproj/.sln changed. Much faster than load_solution for edit-test loops.")]
+    public async Task<string> RefreshGraph(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var r = await session.RefreshAsync(cancellationToken);
+            return ToolJson.Serialize(new
+            {
+                mode = r.FullRebuild ? "full" : "incremental",
+                changedDocuments = r.ChangedDocuments,
+                reanalyzedDocuments = r.ReanalyzedDocuments,
+                seconds = Math.Round(r.Build.Duration.TotalSeconds, 2),
+                nodes = r.Build.Graph.Nodes.Count,
+                edges = r.Build.Graph.Edges.Count,
+                diagnostics = r.Build.Diagnostics.Take(20),
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NotLoaded(ex);
+        }
+    }
+
     [McpServerTool(Name = "get_overview", ReadOnly = true)]
     [Description("Summary of the loaded graph: node/edge counts by kind, projects and top-level namespaces. Good first call to orient yourself.")]
     public string GetOverview() => Guard(() =>

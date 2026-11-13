@@ -51,6 +51,7 @@ public sealed class CommandShell(GraphSession session, TextWriter output)
         ║ source <id>                 código do nó                   ║
         ║ config <chave>              uso de chaves de configuração  ║
         ║ layers / violations         plugin semântico               ║
+        ║ refresh                     atualizar (incremental)        ║
         ║ reload / save [path]        reconstruir / salvar cache     ║
         ║ exit                                                       ║
         ╚════════════════════════════════════════════════════════════╝
@@ -71,6 +72,10 @@ public sealed class CommandShell(GraphSession session, TextWriter output)
                     var result = await session.LoadAsync(loadPath ?? arg ?? throw new ArgumentException("load <path>"),
                         arg == "--cache" ? GraphLoadMode.PreferCache : GraphLoadMode.Rebuild);
                     Write(new { loaded = session.SourcePath, nodes = result.Graph.Nodes.Count, edges = result.Graph.Edges.Count, result.FromCache, diagnostics = result.Diagnostics.Count });
+                    break;
+                case "refresh":
+                    var refreshed = await session.RefreshAsync();
+                    Write(new { mode = refreshed.FullRebuild ? "full" : "incremental", refreshed.ChangedDocuments, refreshed.ReanalyzedDocuments, nodes = refreshed.Build.Graph.Nodes.Count });
                     break;
                 case "reload":
                     var reloaded = await session.RebuildAsync();
