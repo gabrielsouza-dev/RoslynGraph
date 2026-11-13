@@ -110,6 +110,20 @@ public class CSharpExtractionTests
             e => e.Kind == EdgeKinds.Uses && e.Target == "Shop.Domain.Order");
     }
 
+    // Regressão D-23: dependências injetadas via primary constructor não apareciam no grafo.
+    [Fact]
+    public async Task Primary_constructor_parameters_become_uses_edges()
+    {
+        using var ts = TestSolution.Single("""
+            namespace N;
+            public class Svc { }
+            public class Controller(Svc service) { public Svc Get() => service; }
+            """);
+        var g = await ts.BuildGraphAsync();
+
+        Assert.Contains(g.GetOutgoing("N.Controller"), e => e.Kind == EdgeKinds.Uses && e.Target == "N.Svc");
+    }
+
     // Regressão D-14: métodos de tipos aninhados eram extraídos duas vezes (DescendantNodes no tipo externo).
     [Fact]
     public async Task Nested_type_members_are_not_duplicated()

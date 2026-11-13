@@ -59,6 +59,14 @@ internal static class CSharpDocumentExtractor
 
         if (typeDecl is not TypeDeclarationSyntax withMembers) return; // enum: membros não viram nós
 
+        // Primary constructor (C# 12 / records posicionais): parâmetros são dependências do tipo (D-23).
+        if (withMembers.ParameterList is { } primaryParameters)
+        {
+            foreach (var parameter in primaryParameters.Parameters)
+                if (ctx.Model.GetDeclaredSymbol(parameter, ctx.Ct) is IParameterSymbol p)
+                    AddUses(ctx, typeId, typeId, p.Type);
+        }
+
         foreach (var member in withMembers.Members)
         {
             switch (member)
