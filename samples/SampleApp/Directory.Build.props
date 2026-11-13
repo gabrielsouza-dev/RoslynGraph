@@ -1,0 +1,8 @@
+<Project>
+  <!-- Exemplo autocontido: não herda o Directory.Build.props do repositório (pode ser copiado para qualquer lugar). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
