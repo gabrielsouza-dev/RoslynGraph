@@ -143,7 +143,7 @@ public sealed class GraphTools(GraphSession session)
 
     [McpServerTool(Name = "get_neighbors", ReadOnly = true)]
     [Description("Dependencies and dependents of a node. direction='out' = what it calls/uses; 'in' = who calls/uses it; 'both'. " +
-                 "Edge kinds: invokes, creates, inherits, implements, uses, reads-config. depth up to 4.")]
+                 "Edge kinds: invokes, creates, inherits, implements, uses, accesses (property/field), reads-config. depth up to 4.")]
     public string GetNeighbors(
         [Description("Node id or unique simple name.")] string id,
         [Description("out | in | both")] string direction = "both",

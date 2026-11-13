@@ -156,6 +156,7 @@ Os nós C# têm `Project` e `Location` (arquivo + linhas), o que permite ir de u
 | `inherits` | tipo herda de classe base (exceto `object`) |
 | `implements` | tipo implementa interface (diretas) |
 | `uses` | tipo da solução aparece na assinatura (parâmetros, retorno, campo, propriedade, primary constructor) |
+| `accesses` | membro lê/escreve propriedade, indexador ou campo **da solução** (alvos da BCL são omitidos para reduzir ruído; `nameof` não conta) |
 | `reads-config` | código lê chave de configuração existente em `appsettings*.json` |
 
 `IsExternal = true` indica que o alvo está fora do código-fonte da solução (BCL/NuGet). Nesse caso normalmente
@@ -211,7 +212,6 @@ var callers = session.Query.GetNeighbors(new() { Id = "My.Service.Run()", Direct
 
 - Fluxo de dados limitado: chaves de configuração precisam ser constantes. Seções em variáveis locais são seguidas
   (só pelo inicializador), mas campos e parâmetros não. Options pattern (`Configure<T>(GetSection("X"))`) liga só a seção.
-- Acesso a propriedades (`obj.Prop`) não gera aresta `invokes`. Só chamadas de método e criação de objetos geram.
 - Lambdas e funções locais são atribuídas ao membro que as contém.
 - Arquivos não-C# vêm da varredura do diretório do projeto (o Roslyn não expõe itens `Content`/`None`). Arquivos
   incluídos de fora do diretório só entram se forem `AdditionalFiles`.

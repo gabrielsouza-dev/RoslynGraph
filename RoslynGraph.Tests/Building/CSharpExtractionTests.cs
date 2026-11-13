@@ -124,6 +124,37 @@ public class CSharpExtractionTests
         Assert.Contains(g.GetOutgoing("N.Controller"), e => e.Kind == EdgeKinds.Uses && e.Target == "N.Svc");
     }
 
+    // L-02: acesso a propriedade/campo da solução vira aresta "accesses" (só alvos da solução, sem ruído da BCL).
+    [Fact]
+    public async Task Property_and_field_access_become_accesses_edges()
+    {
+        using var ts = TestSolution.Single("""
+            using System.Collections.Generic;
+            namespace N;
+            public class Cfg { public const int Max = 3; public int Size { get; set; } public int this[int i] => i; }
+            public class C
+            {
+                private readonly List<int> _items = new();
+                private int _count;
+                public int M(Cfg cfg)
+                {
+                    _count = cfg.Size + Cfg.Max + cfg[0] + _items.Count;
+                    return nameof(cfg.Size).Length;
+                }
+            }
+            """);
+        var g = await ts.BuildGraphAsync();
+
+        var edges = g.GetOutgoing("N.C.M(N.Cfg)").Where(e => e.Kind == EdgeKinds.Accesses).ToList();
+        Assert.Contains(edges, e => e.Target == "N.Cfg.Size");
+        Assert.Contains(edges, e => e.Target == "N.Cfg.Max");
+        Assert.Contains(edges, e => e.Target == "N.Cfg.this[int]");
+        Assert.Contains(edges, e => e.Target == "N.C._count");
+        Assert.Contains(edges, e => e.Target == "N.C._items");
+        Assert.DoesNotContain(edges, e => e.IsExternal);           // List<int>.Count fica de fora
+        Assert.Single(edges, e => e.Target == "N.Cfg.Size");        // nameof não conta e não há duplicata
+    }
+
     // Regressão D-14: métodos de tipos aninhados eram extraídos duas vezes (DescendantNodes no tipo externo).
     [Fact]
     public async Task Nested_type_members_are_not_duplicated()

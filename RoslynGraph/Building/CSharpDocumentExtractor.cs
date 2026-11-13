@@ -207,10 +207,28 @@ internal static class CSharpDocumentExtractor
 
                 case ElementAccessExpressionSyntax elementAccess:
                     TryAddConfigReference(ctx, memberId, elementAccess);
+                    AddAccess(ctx, memberId, ctx.Model.GetSymbolInfo(elementAccess, ctx.Ct).Symbol);
+                    break;
+
+                case IdentifierNameSyntax identifier when !IsInsideNameof(identifier):
+                    AddAccess(ctx, memberId, ctx.Model.GetSymbolInfo(identifier, ctx.Ct).Symbol);
                     break;
             }
         }
     }
+
+    /// <summary>Aresta "accesses" para propriedade/indexador/campo declarado na solução.</summary>
+    private static void AddAccess(Context ctx, string memberId, ISymbol? symbol)
+    {
+        if (symbol is not (IPropertySymbol or IFieldSymbol) || symbol.IsImplicitlyDeclared || !IsInSource(symbol)) return;
+        if (symbol is IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum }) return; // membros de enum não são nós
+        var targetId = SymbolIds.For(symbol);
+        if (targetId != memberId) ctx.Fragment.Edges.Add(new GraphEdge(memberId, targetId, EdgeKinds.Accesses));
+    }
+
+    private static bool IsInsideNameof(SyntaxNode node)
+        => node.Ancestors().OfType<InvocationExpressionSyntax>()
+               .Any(i => i.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" });
 
     private static void TryAddConfigReference(Context ctx, string memberId, ExpressionSyntax expression)
     {

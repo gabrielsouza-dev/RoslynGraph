@@ -22,8 +22,10 @@ public static class EdgeKinds
     public const string Implements = "implements";
     /// <summary>Membro/tipo usa um tipo da solução na assinatura (parâmetro, retorno, campo, propriedade).</summary>
     public const string Uses = "uses";
+    /// <summary>Membro lê/escreve propriedade, indexador ou campo da solução (alvos externos são omitidos).</summary>
+    public const string Accesses = "accesses";
     /// <summary>Código lê uma chave de configuração (ex.: <c>config["A:B"]</c>) que existe em um JSON.</summary>
     public const string ReadsConfig = "reads-config";
 
-    public static readonly IReadOnlyList<string> All = [Invokes, Creates, Inherits, Implements, Uses, ReadsConfig];
+    public static readonly IReadOnlyList<string> All = [Invokes, Creates, Inherits, Implements, Uses, Accesses, ReadsConfig];
 }

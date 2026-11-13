@@ -29,7 +29,7 @@ public sealed class LayerAnalysis(CodeGraph graph)
         };
 
     private static readonly HashSet<string> DependencyEdges =
-        [EdgeKinds.Invokes, EdgeKinds.Creates, EdgeKinds.Uses, EdgeKinds.Inherits, EdgeKinds.Implements];
+        [EdgeKinds.Invokes, EdgeKinds.Creates, EdgeKinds.Uses, EdgeKinds.Inherits, EdgeKinds.Implements, EdgeKinds.Accesses];
 
     private readonly GraphQuery _query = new(graph);
 

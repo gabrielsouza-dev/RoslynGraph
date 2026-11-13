@@ -15,7 +15,8 @@ public sealed record ServerArguments(string? Path, bool UseCache, bool NoDocumen
         Ids: C# symbols use fully-qualified names with parameter types, e.g. 'Shop.OrderService.Place(decimal)';
         other nodes are prefixed: 'project:App', 'namespace:Shop', 'folder:App/Config', 'file:App/appsettings.json',
         'json:App/appsettings.json#Logging:LogLevel'. Simple names are accepted when unique.
-        Edges: invokes, creates, inherits, implements, uses (signature types), reads-config (code → JSON key).
+        Edges: invokes, creates, inherits, implements, uses (signature types), accesses (property/field reads and writes),
+        reads-config (code → JSON key).
         get_neighbors(direction='in') answers "who calls/uses X"; find_config_usages answers "who reads this setting".
         Responses are paged (limit/offset, hasMore); prefer small limits.
         """;
