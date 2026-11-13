@@ -39,17 +39,17 @@ public sealed class GraphBuilder(
             }.Set(NodeProperties.FilePath, project.FilePath));
         }
 
-        var configReferences = new List<(string SourceId, string Key)>();
+        var config = new ConfigUsages();
         foreach (var fragment in await ExtractCSharpAsync(csharpProjects, ct).ConfigureAwait(false))
-            Merge(graph, fragment, diagnostics, configReferences);
+            Merge(graph, fragment, diagnostics, config);
 
         if (options.IncludeDocuments)
         {
             foreach (var fragment in await ExtractDocumentsAsync(solution, graph, diagnostics, ct).ConfigureAwait(false))
-                Merge(graph, fragment, diagnostics, configReferences);
+                Merge(graph, fragment, diagnostics, config);
         }
 
-        ConfigurationLinker.Link(graph, configReferences, options);
+        ConfigurationLinker.Link(graph, config.References, config.Bindings, options);
 
         var context = new GraphEnrichmentContext(graph, solution, options);
         foreach (var enricher in enrichers)
@@ -165,11 +165,18 @@ public sealed class GraphBuilder(
         return fileId;
     }
 
-    private static void Merge(CodeGraph graph, GraphFragment fragment, List<string> diagnostics, List<(string, string)> configReferences)
+    private sealed class ConfigUsages
+    {
+        public List<(string SourceId, string Key)> References { get; } = new();
+        public List<ConfigBinding> Bindings { get; } = new();
+    }
+
+    private static void Merge(CodeGraph graph, GraphFragment fragment, List<string> diagnostics, ConfigUsages config)
     {
         foreach (var node in fragment.Nodes) graph.AddNode(node);
         foreach (var edge in fragment.Edges) graph.AddEdge(edge);
-        configReferences.AddRange(fragment.ConfigReferences);
+        config.References.AddRange(fragment.ConfigReferences);
+        config.Bindings.AddRange(fragment.ConfigBindings);
         diagnostics.AddRange(fragment.Diagnostics);
     }
 

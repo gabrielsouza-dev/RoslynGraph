@@ -198,6 +198,9 @@ internal static class CSharpDocumentExtractor
                     if (ResolveMethod(ctx.Model, invocation, ctx.Ct) is { } method && method.MethodKind is not (MethodKind.LocalFunction or MethodKind.AnonymousFunction))
                         AddEdge(ctx, memberId, method, EdgeKinds.Invokes);
                     TryAddConfigReference(ctx, memberId, invocation);
+                    if (ConfigurationKeyExtractor.TryGetBinding(invocation, ctx.Model, ctx.Ct) is { } binding
+                        && binding.OptionsType is INamedTypeSymbol optionsType && IsInSource(optionsType))
+                        ctx.Fragment.ConfigBindings.Add(new ConfigBinding(memberId, SymbolIds.For(optionsType), binding.Section));
                     break;
 
                 case BaseObjectCreationExpressionSyntax creation:

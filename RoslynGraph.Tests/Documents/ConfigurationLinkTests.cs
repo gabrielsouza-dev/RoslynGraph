@@ -5,25 +5,6 @@ namespace RoslynGraph.Tests.Documents;
 
 public class ConfigurationLinkTests
 {
-    // Shim mínimo das interfaces de Microsoft.Extensions.Configuration: o linker reconhece pelo nome completo,
-    // então os testes não precisam do pacote NuGet.
-    private const string ConfigShim = """
-        namespace Microsoft.Extensions.Configuration
-        {
-            public interface IConfiguration
-            {
-                string? this[string key] { get; }
-                IConfigurationSection GetSection(string key);
-            }
-            public interface IConfigurationSection : IConfiguration { }
-            public static class ConfigurationExtensions
-            {
-                public static string? GetConnectionString(this IConfiguration c, string name) => null;
-                public static T? GetValue<T>(this IConfiguration c, string key) => default;
-            }
-        }
-        """;
-
     private const string Consumer = """
         using Microsoft.Extensions.Configuration;
         namespace App;
@@ -53,7 +34,7 @@ public class ConfigurationLinkTests
     private static async Task<CodeGraph> Build()
     {
         using var ts = new TestSolution()
-            .Project("App", ("Shim.cs", ConfigShim), ("Startup.cs", Consumer))
+            .Project("App", ("Shim.cs", ConfigShim.Code), ("Startup.cs", Consumer))
             .File("App", "appsettings.json", Settings);
         return await ts.BuildGraphAsync();
     }
