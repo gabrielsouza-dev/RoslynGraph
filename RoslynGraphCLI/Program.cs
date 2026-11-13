@@ -1,58 +1,34 @@
-﻿using RoslynGraph.Interfaces;
-using RoslynGraph.Models.Graph;
-using RoslynGraph.Models.Graph.Edges;
-using RoslynGraph.Models.Graph.Nodes;
-using RoslynGraph.Plugins.SemanticGraph.Core;
-using RoslynGraph.Plugins.SemanticGraph.Utils;
-using RoslynGraph.Utils;
+﻿using RoslynGraph.Cli;
+using RoslynGraph.Hosting;
+using RoslynGraph.Plugins.SemanticGraph;
 
-var pathArg = args.FirstOrDefault(a => a.StartsWith("-p=") || a.StartsWith("--path="));
-if (string.IsNullOrEmpty(pathArg)) return;
-
-var solutionPath = pathArg.Split('=')[1];
-
-Console.Clear();
-Console.WriteLine("╔══════════════════════════════════════╗");
-Console.WriteLine("║           ROSLYN GRAPH CLI           ║");
-Console.WriteLine("╠══════════════════════════════════════╣");
-Console.WriteLine("║ scan           → analisar solução    ║");
-Console.WriteLine("║ search         → buscar no grafo     ║");
-Console.WriteLine("║ exit           → sair                ║");
-Console.WriteLine("╚══════════════════════════════════════╝");
-
-IGraphHandler graphHandler = GraphEngineFactory.WithPath(solutionPath)
-    .Build();
-
-var input = string.Empty;
-do
+// CLI fina sobre a GraphSession: modo interativo (REPL) ou comando único com --command/-c.
+var cli = CliArguments.Parse(args);
+if (cli.Path is null)
 {
-    object? result = null;
-    Console.Write("Command: ");
-    input = Console.ReadLine();
+    Console.Error.WriteLine("Usage: RoslynGraphCLI --path=<solution.sln|.slnx|.csproj> [--cache] [--command=\"search Order\"]");
+    return 2;
+}
 
-    switch (input!.ToLower())
-    {
-        case "scan":
-            result = await graphHandler.FullScan();
-            break;
-        case "search":
-            Console.Write("Search Id: ");
-            input = Console.ReadLine();
+await using var session = RoslynGraphHost.CreateBuilder().AddSemanticGraph().Build();
+var shell = new CommandShell(session, Console.Out);
 
-            if (!string.IsNullOrEmpty(input))
-                result = await graphHandler.SearchInGraph(input);
-            break;
-        case "":
-            if (Console.CursorTop > 0)
-            {
-                Console.SetCursorPosition(0, Console.CursorTop - 1);
-            }
-            break;
-        default:
-            Console.WriteLine("Comando Invalido!");
-            break;
-    }
+var load = await shell.ExecuteAsync(cli.UseCache ? "load --cache" : "load", cli.Path);
+if (!load) return 1;
 
-    if(result != null)
-        JsonHandler<Graph, DeclarationNode, InvocationEdge>.PrintJson(result);
-} while (input != null && input.ToLower() != "exit");
+if (cli.Command is not null)
+    return await shell.ExecuteAsync(cli.Command) ? 0 : 1;
+
+if (!Console.IsOutputRedirected) shell.PrintBanner();
+
+while (true)
+{
+    Console.Write("> ");
+    var line = Console.ReadLine();
+    if (line is null) break; // EOF (stdin fechado/redirecionado)
+    line = line.Trim();
+    if (line.Length == 0) continue;
+    if (line is "exit" or "quit") break;
+    await shell.ExecuteAsync(line);
+}
+return 0;
