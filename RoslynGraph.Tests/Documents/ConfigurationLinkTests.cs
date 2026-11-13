@@ -38,6 +38,7 @@ public class ConfigurationLinkTests
             public int Max() => _cfg.GetValue<int>(MaxKey);
             public string? CaseInsensitive() => _cfg["logging:loglevel:default"];
             public string? Missing() => _cfg["Does:Not:Exist"];
+            public string? ViaLocal() { var orders = _cfg.GetSection("Orders"); return orders["Enabled"]; }
         }
         """;
 
@@ -77,6 +78,11 @@ public class ConfigurationLinkTests
     [Fact]
     public async Task Constant_keys_are_resolved()
         => Assert.Contains(Prefix + "Orders:MaxItems", ConfigTargets(await Build(), "App.Startup.Max()"));
+
+    // Regressão D-22: seção guardada em variável local perdia o prefixo ("Enabled" em vez de "Orders:Enabled").
+    [Fact]
+    public async Task Section_stored_in_local_variable_keeps_prefix()
+        => Assert.Contains(Prefix + "Orders:Enabled", ConfigTargets(await Build(), "App.Startup.ViaLocal()"));
 
     [Fact]
     public async Task Keys_are_case_insensitive_like_dotnet_configuration()

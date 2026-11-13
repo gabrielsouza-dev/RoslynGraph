@@ -23,14 +23,19 @@ internal static class ConfigurationKeyExtractor
     private static readonly HashSet<string> KeyedMethods = ["GetSection", "GetRequiredSection", "GetValue", "Bind"];
 
     public static string? TryGetKey(ExpressionSyntax expression, SemanticModel model, CancellationToken ct)
+        => TryGetKey(expression, model, ct, depth: 0);
+
+    private static string? TryGetKey(ExpressionSyntax expression, SemanticModel model, CancellationToken ct, int depth)
     {
+        if (depth > 8) return null; // proteção contra cadeias/ciclos patológicos
+
         switch (expression)
         {
             case ElementAccessExpressionSyntax { ArgumentList.Arguments.Count: 1 } access
                 when IsConfiguration(model.GetTypeInfo(access.Expression, ct).Type):
             {
                 var key = ConstantString(access.ArgumentList.Arguments[0].Expression, model, ct);
-                return key is null ? null : Combine(TryGetKey(access.Expression, model, ct), key);
+                return key is null ? null : Combine(TryGetKey(access.Expression, model, ct, depth + 1), key);
             }
 
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member, ArgumentList.Arguments.Count: > 0 } invocation
@@ -40,10 +45,18 @@ internal static class ConfigurationKeyExtractor
                 var key = ConstantString(invocation.ArgumentList.Arguments[0].Expression, model, ct);
                 if (key is null) return null;
 
-                var prefix = TryGetKey(member.Expression, model, ct);
+                var prefix = TryGetKey(member.Expression, model, ct, depth + 1);
                 if (method.Name == "GetConnectionString") return Combine(prefix, "ConnectionStrings:" + key);
                 return KeyedMethods.Contains(method.Name) ? Combine(prefix, key) : null;
             }
+
+            // Seção guardada em local: `var s = cfg.GetSection("A"); s["B"]` → "A:B" (D-22).
+            // Só segue locais com inicializador; reatribuições posteriores não são rastreadas.
+            case IdentifierNameSyntax identifier
+                when model.GetSymbolInfo(identifier, ct).Symbol is ILocalSymbol local
+                     && local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is VariableDeclaratorSyntax { Initializer.Value: { } initializer }
+                     && initializer.SyntaxTree == identifier.SyntaxTree:
+                return TryGetKey(initializer, model, ct, depth + 1);
 
             default:
                 return null;
