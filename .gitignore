@@ -427,3 +427,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Cache de grafos gerado pelo RoslynGraph
+.roslyngraph/
