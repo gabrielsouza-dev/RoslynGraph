@@ -6,20 +6,25 @@ using RoslynGraph.Models.Graph;
 using RoslynGraph.Models.Graph.Edges;
 using RoslynGraph.Models.Graph.Nodes;
 using RoslynGraph.Utils;
+using System.Threading.Channels;
 
 namespace RoslynGraph.Core;
 
 public class GraphEngine : IGraphEngine
 {
     private readonly GraphWorkspace<Graph, DeclarationNode, InvocationEdge> _workspace;
-    private Solution? _solution { get; set; }
+    private Solution? _solution;
     private readonly string _path;
     private bool _isInitialized = false;
+    private readonly Channel<DeclarationNode>? _nodeChannel;
+    private readonly Channel<InvocationEdge>? _edgeChannel;
 
-    public GraphEngine(string path)
+    public GraphEngine(string path, Channel<DeclarationNode>? nodeChannel = null, Channel<InvocationEdge>? edgeChannel = null)
     {
         _path = path;
         _workspace = new GraphWorkspace<Graph, DeclarationNode, InvocationEdge>(path);
+        _nodeChannel = nodeChannel;
+        _edgeChannel = edgeChannel;
     }
 
     protected virtual async Task InitializeAsync()  

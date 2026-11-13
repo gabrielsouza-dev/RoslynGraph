@@ -2,6 +2,7 @@
 using RoslynGraph.Models.Graph;
 using RoslynGraph.Models.Graph.Edges;
 using RoslynGraph.Models.Graph.Nodes;
+using RoslynGraph.Plugins.SemanticGraph.Core;
 using RoslynGraph.Plugins.SemanticGraph.Utils;
 using RoslynGraph.Utils;
 
@@ -19,8 +20,9 @@ Console.WriteLine("║ search         → buscar no grafo     ║");
 Console.WriteLine("║ exit           → sair                ║");
 Console.WriteLine("╚══════════════════════════════════════╝");
 
-IGraphEngine graphEngine = GraphEngineFactory.Create(solutionPath)
-                                             ;//.AsSemanticGraph(solutionPath);
+IGraphHandler graphHandler = GraphEngineFactory.WithPath(solutionPath)
+    .Build();
+
 var input = string.Empty;
 do
 {
@@ -31,14 +33,14 @@ do
     switch (input!.ToLower())
     {
         case "scan":
-            result = await graphEngine.FullScan();
+            result = await graphHandler.FullScan();
             break;
         case "search":
             Console.Write("Search Id: ");
             input = Console.ReadLine();
 
             if (!string.IsNullOrEmpty(input))
-                result = await graphEngine.SearchInGraph(input);
+                result = await graphHandler.SearchInGraph(input);
             break;
         case "":
             if (Console.CursorTop > 0)

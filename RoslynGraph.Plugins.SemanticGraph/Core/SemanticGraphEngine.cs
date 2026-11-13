@@ -15,12 +15,12 @@ public class SemanticGraphEngine : IGraphEngine
     private readonly Channel<DeclarationNode> _nodeChannel;
     private readonly Channel<InvocationEdge> _edgeChannel;
 
-    public SemanticGraphEngine(GraphEngine graphEngine, string path)
+    public SemanticGraphEngine(GraphEngine graphEngine, Channel<DeclarationNode> nodeChannel, Channel<InvocationEdge> edgeChannel)
     {
         _graphEngine = graphEngine;
         _semanticWorkspace = new GraphWorkspace<SemanticGraphh, SemanticDeclarationNode, SemanticInvocationEdge>(path);
-        _nodeChannel = Channel.CreateUnbounded<DeclarationNode>();
-        _edgeChannel = Channel.CreateUnbounded<InvocationEdge>();
+        _nodeChannel = nodeChannel;
+        _edgeChannel = edgeChannel;
     }
 
     private async Task InitializeAsync()
